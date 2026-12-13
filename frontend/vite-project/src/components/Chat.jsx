@@ -115,21 +115,22 @@ const Chat = () => {
 
  const res = await fetch(
 
- `https://api.openweathermap.org/data/2.5/weather?lat=${location.latitude}&lon=${location.longitude}&units=metric&appid=842b3431813d1f4b9e21a1655b4e4699`
+ `/api/weather?lat=${location.latitude}&lon=${location.longitude}`
 
  );
 
+ if (!res.ok) throw new Error("Weather unavailable");
  const data = await res.json();
+ if (data.temp === null || data.temp === undefined) throw new Error("Weather unavailable");
 
  setWeather({
-  temp: data.main.temp,
-  icon: data.weather[0].icon,
-  pressure: data.main.pressure,
-  humidity: data.main.humidity,
-  description: data.weather[0].description,
+  temp: data.temp,
+  icon: data.icon,
+  pressure: data.pressure,
+  humidity: data.humidity,
+  description: data.description,
 });
-console.log("Weather Icon Code:", data.weather[0].icon); // Add this line
-setCity(`${data.name}, ${data.sys.country}`);
+setCity(`${data.city}, ${data.country}`);
 
  } catch (err) {
 
@@ -143,7 +144,10 @@ setCity(`${data.name}, ${data.sys.country}`);
 
  fetchWeather();
 
- const interval = setInterval(fetchWeather, 1000);
+ // Refresh every 10 minutes, and only while the tab is visible.
+ const interval = setInterval(() => {
+   if (document.visibilityState === "visible") fetchWeather();
+ }, 10 * 60 * 1000);
 
  return () => clearInterval(interval);
 

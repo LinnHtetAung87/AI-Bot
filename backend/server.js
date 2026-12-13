@@ -14,11 +14,48 @@ app.use(express.json());
 // MCP server (read-only tools)
 app.use('/api/mcp', require('./mcp'));
 
-// Serve static files
-app.use(express.static(path.join(__dirname, 'build')));
-app.get('/*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'build', 'index.html'));
+// Weather proxy: OpenWeatherMap key stays server-side (OPENWEATHER_API_KEY
+// env var) and is never sent to the browser. Graceful 503 if unset.
+const weatherCache = new Map(); // "lat,lon" (2dp) -> {at, data}
+app.get('/api/weather', async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    return res.status(400).json({ error: 'Valid lat and lon query parameters are required' });
+  }
+  const apiKey = process.env.OPENWEATHER_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({ error: 'Weather service not configured' });
+  }
+  const cacheKey = lat.toFixed(2) + ',' + lon.toFixed(2);
+  const cached = weatherCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return res.json(cached.data);
+  try {
+    const url = 'https://api.openweathermap.org/data/2.5/weather?lat=' + lat +
+      '&lon=' + lon + '&units=metric&appid=' + encodeURIComponent(apiKey);
+    const upstream = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!upstream.ok) {
+      console.error('Weather upstream error:', upstream.status);
+      return res.status(502).json({ error: 'Weather service unavailable' });
+    }
+    const data = await upstream.json();
+    const out = {
+      temp: data.main?.temp ?? null,
+      icon: data.weather?.[0]?.icon ?? '',
+      pressure: data.main?.pressure ?? null,
+      humidity: data.main?.humidity ?? null,
+      description: data.weather?.[0]?.description ?? '',
+      city: data.name ?? '',
+      country: data.sys?.country ?? '',
+    };
+    weatherCache.set(cacheKey, { at: Date.now(), data: out });
+    return res.json(out);
+  } catch (error) {
+    console.error('Weather fetch failed:', error.message);
+    return res.status(502).json({ error: 'Weather service unavailable' });
+  }
 });
+
 
 // Initialize OpenAI
 const openai = new OpenAI({
@@ -56,6 +93,12 @@ app.post('/api/chat', async (req, res) => {
       details: error.message
     });
   }
+});
+
+// Serve static files (after API routes so /api/* is never shadowed)
+app.use(express.static(path.join(__dirname, 'build')));
+app.get('/*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'build', 'index.html'));
 });
 
 // Error handling middleware
