@@ -12,7 +12,7 @@ yarn
 2. Create a `.env` file in the root directory and add your OpenAI API key:
 ```
 PORT=3000
-OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_API_KEY=your-openrouter-api-key
 ```
 
 3. Start the server:

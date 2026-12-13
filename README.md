@@ -60,7 +60,7 @@ yarn
    - In the backend directory, create a `.env` file:
 ```bash
 PORT=3000
-OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_API_KEY=your-openrouter-api-key
 ```
 
 ### Running the Application
