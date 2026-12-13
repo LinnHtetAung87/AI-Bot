@@ -11,6 +11,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// MCP server (read-only tools)
+app.use('/api/mcp', require('./mcp'));
+
 // Serve static files
 app.use(express.static(path.join(__dirname, 'build')));
 app.get('/*', (req, res) => {
