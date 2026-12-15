@@ -14,6 +14,8 @@ const TOOLS = [
   { name: 'get_features', description: 'List of app features.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_model_info', description: 'LLM model/provider config from server.js (no API key).', inputSchema: { type: 'object', properties: {} } },
   { name: 'ping_openrouter', description: 'Check OpenRouter models endpoint; returns only ok, status and modelCount.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_endpoints', description: 'HTTP API routes (chat, weather proxy, MCP). No keys or chat contents.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_weather_service', description: 'Weather proxy info: configured flag only (never the key), cache and response fields.', inputSchema: { type: 'object', properties: {} } },
 ];
 
 function result(id, data) {
@@ -64,7 +66,7 @@ async function callTool(name) {
       app: 'AI Chat Assistant',
       description: 'AI chat application powered by an LLM via OpenRouter (nvidia/llama-3.3-nemotron-super-49b-v1:free).',
       stack: ['React (Vite)', 'Tailwind CSS', 'Express', 'OpenRouter API'],
-      endpoints: ['POST /api/chat', 'POST /api/mcp'],
+      endpoints: ['POST /api/chat', 'GET /api/weather?lat=&lon=', 'POST /api/mcp'],
     };
   }
   if (name === 'get_features') {
@@ -84,6 +86,26 @@ async function callTool(name) {
   }
   if (name === 'ping_openrouter') {
     return pingOpenRouter();
+  }
+  if (name === 'get_endpoints') {
+    return {
+      app: 'AI-Bot',
+      endpoints: [
+        { method: 'POST', path: '/api/chat', description: 'Send {message}, get {message} LLM reply' },
+        { method: 'GET', path: '/api/weather?lat=<lat>&lon=<lon>', description: 'Current weather proxy (key stays server-side); 503 when not configured' },
+        { method: 'POST', path: '/api/mcp', description: 'This read-only MCP server' },
+        { method: 'GET', path: '/*', description: 'React frontend (static build)' },
+      ],
+    };
+  }
+  if (name === 'get_weather_service') {
+    return {
+      provider: 'OpenWeatherMap current weather, metric units',
+      configured: Boolean(process.env.OPENWEATHER_API_KEY),
+      cache: 'In-memory, 10 minutes per ~1km lat/lon cell',
+      responseFields: ['temp', 'icon', 'pressure', 'humidity', 'description', 'city', 'country'],
+      note: 'API key stays server-side and is never returned; endpoint returns 503 when not configured.',
+    };
   }
   return null;
 }
