@@ -8,6 +8,23 @@ dotenv.config();
 const app = express();
 
 // Middleware
+// Security headers on every response. CSP is frame-ancestors only: the
+// bundled frontend uses inline scripts/styles, so a full CSP would break it.
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Content-Security-Policy": "frame-ancestors 'self'",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(self), payment=(), usb=()",
+  });
+  if (req.secure || req.headers["x-forwarded-proto"] === "https") {
+    res.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  next();
+});
+
 app.use(cors());
 app.use(express.json());
 
