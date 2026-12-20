@@ -4,8 +4,14 @@ const express = require('express');
 const https = require('https');
 const router = express.Router();
 const startedAt = Date.now();
-// Mirrors server.js config (model + OpenRouter base URL); key stays in env.
-const MODEL = 'nvidia/llama-3.3-nemotron-super-49b-v1:free';
+// Mirrors server.js config (free model chain + OpenRouter base URL); key stays in env.
+const MODELS = [
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'z-ai/glm-5.3:free',
+  'openrouter/free',
+];
+const MODEL = MODELS[0];
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
 const TOOLS = [
@@ -64,7 +70,7 @@ async function callTool(name) {
   if (name === 'get_info') {
     return {
       app: 'AI Chat Assistant',
-      description: 'AI chat application powered by an LLM via OpenRouter (nvidia/llama-3.3-nemotron-super-49b-v1:free).',
+      description: 'AI chat application powered by an LLM via OpenRouter (free model chain: ' + MODELS.join(', ') + ').',
       stack: ['React (Vite)', 'Tailwind CSS', 'Express', 'OpenRouter API'],
       endpoints: ['POST /api/chat', 'GET /api/weather?lat=&lon=', 'POST /api/mcp'],
     };
@@ -77,6 +83,7 @@ async function callTool(name) {
   if (name === 'get_model_info') {
     return {
       model: MODEL,
+      models: MODELS,
       provider: 'OpenRouter',
       baseUrl: OPENROUTER_BASE_URL,
       temperature: 0.7,

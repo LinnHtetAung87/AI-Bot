@@ -63,6 +63,17 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
+// Free-only OpenRouter model chain (verified zero-priced via
+// https://openrouter.ai/api/v1/models on 2026-12-20). Tried in order;
+// a retired/rate-limited model falls through to the next, ending with
+// OpenRouter's free-models router. Never add a paid model here.
+const FREE_MODELS = [
+  "google/gemma-4-31b-it:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "z-ai/glm-5.3:free",
+  "openrouter/free",
+];
+
 // Chat endpoint
 app.post('/api/chat', async (req, res) => {
   try {
@@ -72,17 +83,28 @@ app.post('/api/chat', async (req, res) => {
       return res.status(400).json({ error: 'Message is required' });
     }
 
-    const completion = await openai.chat.completions.create({
-      model: "nvidia/llama-3.3-nemotron-super-49b-v1:free",
-      messages: [
-        { role: "system", content: "You are a helpful and friendly AI assistant. Provide clear, concise, and accurate responses." },
-        { role: "user", content: message }
-      ],
-      temperature: 0.7,
-      max_tokens: 500,
-    });
-
-    const aiResponse = completion.choices[0].message.content;
+    let aiResponse = null;
+    let lastError = null;
+    for (const model of FREE_MODELS) {
+      try {
+        const completion = await openai.chat.completions.create({
+          model,
+          messages: [
+            { role: "system", content: "You are a helpful and friendly AI assistant. Provide clear, concise, and accurate responses." },
+            { role: "user", content: message }
+          ],
+          temperature: 0.7,
+          max_tokens: 500,
+        });
+        const content = completion.choices?.[0]?.message?.content;
+        if (content) { aiResponse = content; break; }
+        lastError = new Error('Empty response from model ' + model);
+      } catch (error) {
+        lastError = error;
+        console.error('Model failed, trying next free model:', model, error.message);
+      }
+    }
+    if (!aiResponse) throw lastError || new Error('No free model returned a response');
     console.log("AI Response:", aiResponse);
     res.json({ message: aiResponse });
 
